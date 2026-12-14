@@ -32,9 +32,9 @@ Pipeline, który zamienia dane z zegarka Polar (eksport z Polar Flow i AccessLin
 ## Uruchomienie
 
 ```bash
-pip install -r requirements.txt
+pip install -e ".[mcp,dev]"           # albo: pip install -r requirements.txt
 cp .env.example .env                  # DATABASE_URL puste = lokalny SQLite w database/private/health.db
-python -m healthctx run               # fetch (jeśli jest POLAR_ACCESS_TOKEN) + migrate + import + build
+healthctx run                         # = python -m healthctx run: fetch (jeśli jest POLAR_ACCESS_TOKEN) + migrate + import + build
 python -m healthctx fetch --days 7    # tylko pobranie z AccessLink do database/private/raw/api/
 python -m healthctx push-context      # zmienione pliki kontekstu na Dysk Google
 python -m healthctx pull-raw --with-confidential   # odtworzenie archiwum z Dysku (np. na runnerze CI)
