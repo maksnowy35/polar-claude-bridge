@@ -1,5 +1,5 @@
-import json
 import os
+from datetime import date, timedelta
 
 import requests
 from dotenv import load_dotenv
@@ -17,6 +17,7 @@ ACCESS_TOKEN = os.getenv("POLAR_ACCESS_TOKEN", "")
 USER_ID = os.getenv("POLAR_USER_ID", "")
 
 BASE_URL = "https://www.polaraccesslink.com"
+TIMEOUT_S = 30
 HEADERS = {
     "Accept": "application/json",
     "Authorization": f"Bearer {ACCESS_TOKEN}"
@@ -35,20 +36,23 @@ def get_sleep_data() -> str:
     """
     url = f"{BASE_URL}/v3/users/sleep"
     try:
-        response = requests.get(url, headers=HEADERS)
+        response = requests.get(url, headers=HEADERS, timeout=TIMEOUT_S)
         if response.status_code == 200:
-            data = response.json()
-            sleeps = data.get("sleeps", [])
-            if not sleeps:
+            # AccessLink zwraca listę pod kluczem "nights", od najstarszej nocy
+            nights = response.json().get("nights", [])
+            if not nights:
                 return "Brak zapisanych danych o śnie w ostatnim czasie."
 
-            # Bierzemy najnowszy zapis
-            latest = sleeps[0]
-            date = latest.get("date")
+            latest = max(nights, key=lambda n: n.get("date", ""))
+            date_str = latest.get("date")
             sleep_score = latest.get("sleep_score")
-            duration_hours = round(latest.get("sleep_time", 0) / 3600, 1)  # Konwersja sekund na godziny
+            # API nie ma pola z całkowitym czasem snu, to suma faz w sekundach
+            asleep_s = sum(latest.get(k) or 0 for k in ("light_sleep", "deep_sleep", "rem_sleep"))
+            duration_hours = round(asleep_s / 3600, 1)
 
-            return f"Dane o śnie z {date}: Czas snu to ok. {duration_hours}h. Wynik snu (Sleep Score): {sleep_score}/100."
+            return f"Dane o śnie z {date_str}: Czas snu to ok. {duration_hours}h. Wynik snu (Sleep Score): {sleep_score}/100."
+        elif response.status_code == 204:
+            return "Brak zapisanych danych o śnie w ostatnim czasie."
         else:
             return f"Błąd podczas pobierania danych o śnie: {response.status_code}"
     except Exception as e:
@@ -63,14 +67,15 @@ def get_nightly_recharge() -> str:
     """
     url = f"{BASE_URL}/v3/users/nightly-recharge"
     try:
-        response = requests.get(url, headers=HEADERS)
+        response = requests.get(url, headers=HEADERS, timeout=TIMEOUT_S)
         if response.status_code == 200:
             data = response.json()
             recharges = data.get("recharges", [])
             if not recharges:
                 return "Brak najnowszych danych Nightly Recharge."
 
-            latest = recharges[0]
+            # lista idzie od najstarszej nocy, [0] dawało noc sprzed ~4 tygodni
+            latest = max(recharges, key=lambda r: r.get("date", ""))
             date = latest.get("date")
             status = latest.get("nightly_recharge_status")
             ans_charge = latest.get("ans_charge")
@@ -85,53 +90,30 @@ def get_nightly_recharge() -> str:
 @mcp.tool()
 def get_daily_activity() -> str:
     """
-    Pobiera dane o dzisiejszej dziennej aktywności z Polar API, używając mechanizmu transakcji.
-    Zwraca m.in. ilość kroków, spalone kalorie i status osiągnięcia celu.
+    Pobiera dane o dzisiejszej dziennej aktywności z Polar API.
+    Zwraca m.in. ilość kroków i spalone kalorie.
     Używaj tego, gdy użytkownik pyta o dzisiejsze kroki, spalone kalorie lub czy dużo się ruszał.
     """
-    transaction_url = f"{BASE_URL}/v3/users/{USER_ID}/activity-transactions"
-
+    # Endpoint bez transakcji: transakcja po commicie (PUT) znika z API na zawsze,
+    # więc stara wersja zjadała też dni, których nie zdążyła pokazać.
+    today = date.today()
+    params = {"from": (today - timedelta(days=1)).isoformat(), "to": today.isoformat()}
     try:
-        post_response = requests.post(transaction_url, headers=HEADERS)
+        response = requests.get(f"{BASE_URL}/v3/users/activities", headers=HEADERS, params=params, timeout=TIMEOUT_S)
+        if response.status_code == 204:
+            return "Brak danych o aktywności. Upewnij się, że zsynchronizowałeś zegarek z aplikacją Polar Flow."
+        if response.status_code != 200:
+            return f"Błąd podczas pobierania aktywności (kod {response.status_code})."
 
-        if post_response.status_code == 204:
-            return "Brak nowych, niezsynchronizowanych danych o aktywności na serwerze Polar. Upewnij się, że zsynchronizowałeś zegarek z aplikacją Polar Flow w telefonie."
+        activities = response.json()
+        if not activities:
+            return "Brak danych o aktywności z dziś i wczoraj."
 
-        elif post_response.status_code == 201:
-            transaction_data = post_response.json()
-            transaction_id = transaction_data.get("transaction-id")
-
-            if not transaction_id:
-                return "Utworzono transakcję, ale nie otrzymano jej ID."
-
-            list_url = f"{BASE_URL}/v3/users/{USER_ID}/activity-transactions/{transaction_id}"
-            list_response = requests.get(list_url, headers=HEADERS)
-
-            if list_response.status_code == 200:
-                activities = list_response.json().get("activity-log", [])
-                if not activities:
-                    requests.put(list_url, headers=HEADERS)
-                    return "Transakcja otworzona, ale brak w niej podsumowań dni."
-
-                activity_url = activities[0]
-                details_response = requests.get(activity_url, headers=HEADERS)
-                requests.put(list_url, headers=HEADERS)
-
-                if details_response.status_code == 200:
-                    details = details_response.json()
-                    steps = details.get("active-steps", 0)
-                    calories = details.get("calories", 0)
-                    date = details.get("date")
-
-                    return f"Dzienna aktywność z {date}: Zrobiłeś dziś {steps} kroków i spaliłeś {calories} kcal."
-                else:
-                    return f"Nie udało się pobrać szczegółów aktywności (kod {details_response.status_code})."
-            else:
-                requests.put(list_url, headers=HEADERS)
-                return f"Błąd pobierania listy w transakcji (kod {list_response.status_code})."
-        else:
-            return f"Błąd podczas tworzenia transakcji (kod {post_response.status_code}). Treść: {post_response.text}"
-
+        latest = max(activities, key=lambda a: a.get("start_time", ""))
+        day = (latest.get("start_time") or "")[:10]
+        steps = latest.get("steps", 0)
+        calories = latest.get("calories", 0)
+        return f"Dzienna aktywność z {day}: {steps} kroków, spalone {calories} kcal."
     except Exception as e:
         return f"Błąd połączenia: {str(e)}"
 
