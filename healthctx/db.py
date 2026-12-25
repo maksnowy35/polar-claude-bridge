@@ -58,7 +58,7 @@ class Database:
     def fetch_all(self, query, params=()):
         cur = self.execute(query, params)
         columns = [c[0] for c in cur.description]
-        return [dict(zip(columns, row)) for row in cur.fetchall()]
+        return [dict(zip(columns, row, strict=True)) for row in cur.fetchall()]
 
     def fetch_value(self, query, params=()):
         row = self.execute(query, params).fetchone()

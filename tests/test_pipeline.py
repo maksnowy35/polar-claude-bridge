@@ -50,6 +50,8 @@ class PipelineTestMixin:
         self.assertEqual(self.db.fetch_value("SELECT count(*) FROM daily_metrics"), 35)
         flags = self.db.fetch_value("SELECT flags FROM daily_metrics WHERE day = ?", ("2026-10-16",))
         self.assertIn("RHR+", flags)
+        # activities.json has no activity zones; it must still give steps for every day
+        self.assertEqual(self.db.fetch_value("SELECT count(*) FROM daily_metrics WHERE steps IS NOT NULL"), 35)
 
     def test_second_run_without_changes_does_nothing(self):
         self.run_pipeline()

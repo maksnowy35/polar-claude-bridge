@@ -5,8 +5,18 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from healthctx.drive_sync import (FILES_URL, FOLDER_MIME, TOKEN_URL, UPLOAD_URL, DriveClient, DriveError,
-                                  pull_dir, push_context, push_dir, resolve_root)
+from healthctx.drive_sync import (
+    FILES_URL,
+    FOLDER_MIME,
+    TOKEN_URL,
+    UPLOAD_URL,
+    DriveClient,
+    DriveError,
+    pull_dir,
+    push_context,
+    push_dir,
+    resolve_root,
+)
 
 
 class FakeResponse:

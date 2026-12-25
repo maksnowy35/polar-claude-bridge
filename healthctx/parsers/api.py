@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from itertools import pairwise
 
 from ..util import bin_series, hhmm_to_min, iso_dur_s, parse_dt, rnd
 from .common import _clean_hr, _hr_profile, _night_series, _num, _resample_rel
-
 
 HYP = {0: "W", 1: "R", 2: "L", 3: "L", 4: "D", 5: "?"}   # 2=lighter NREM, 3=light NREM
 
@@ -86,7 +86,8 @@ def api_activity(a):
     # activity zones: consecutive timestamps -> durations
     zs = (smp.get("activity_zones") or {}).get("samples") or []
     lv = {}
-    for z0, z1 in zip(zs, zs[1:] + [None]):
+    # pairwise over zs + [None]: the last zone runs until midnight, an empty list yields nothing
+    for z0, z1 in pairwise(zs + [None]):
         t0 = parse_dt(z0["timestamp"])
         t1 = parse_dt(z1["timestamp"]) if z1 else datetime.combine(t0.date() + timedelta(days=1), datetime.min.time(), tzinfo=t0.tzinfo)
         lv[z0["zone"]] = lv.get(z0["zone"], 0) + (t1 - t0).total_seconds() / 60

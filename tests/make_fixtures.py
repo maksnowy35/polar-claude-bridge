@@ -13,7 +13,6 @@ import sys
 from datetime import date, datetime, timedelta
 
 
-
 def _write_json(path, obj):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(obj, f)
@@ -39,7 +38,7 @@ def generate(out):
             on += timedelta(minutes=40)
         dur = random.randint(400, 500) - (70 if sick else 0)
         off = on + timedelta(minutes=dur)
-        hyp, t, stage = {}, on, 2
+        hyp, t = {}, on
         seq = [2, 3, 4, 3, 2, 1] * 6
         k = 0
         while t < off:
@@ -106,8 +105,8 @@ def generate(out):
             _write_json(os.path.join(raw, f"ex_{d}.json"), {"id": f"ex{d}", "start_time": st.isoformat(), "start_time_utc_offset": 120, "duration": f"PT{durm // 60}H{durm % 60}M",
                        "calories": 900 if late else 650, "heart_rate": {"average": 148 if late else 128, "maximum": 182 if late else 168},
                        "training_load": 180 if late else 110, "sport": "OTHER", "detailed_sport_info": "TENNIS",
-                       "heart_rate_zones": [{"index": i, "lower-limit": l, "upper-limit": l + 20, "in-zone": f"PT{z}M"}
-                                            for i, (l, z) in enumerate(zip([98, 118, 137, 157, 176], [10, 25, 40, 35, 10] if late else [15, 35, 30, 10, 0]))],
+                       "heart_rate_zones": [{"index": i, "lower-limit": lower, "upper-limit": lower + 20, "in-zone": f"PT{z}M"}
+                                            for i, (lower, z) in enumerate(zip([98, 118, 137, 157, 176], [10, 25, 40, 35, 10] if late else [15, 35, 30, 10, 0], strict=True))],
                        "samples": [{"recording-rate": 5, "sample-type": "0", "data": hrs}],
                        "training_load_pro": {"date": d.isoformat(), "cardio-load": 160 if late else 95, "muscle-load": -1,
                                              "cardio-load-interpretation": "HIGH" if late else "MEDIUM", "user-rpe": "HARD" if late else None}})

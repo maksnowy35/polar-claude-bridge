@@ -93,8 +93,9 @@ def render_monthly(W, rows):
 
     monthly = []
     for month, rs in sorted(rows_by_month.items()):
-        def avg(key, nd=1):
+        def avg(key, nd=1, rs=rs):
             return rnd(mean([r.get(key) for r in rs]), nd)
+
         monthly.append({"month": month, "days": len(rs), "sleep_h": avg("sleep_h", 2), "score": avg("score", 0),
                         "deep_pct": avg("deep_pct", 0), "rem_pct": avg("rem_pct", 0), "hrv": avg("hrv", 0),
                         "rhr": avg("rhr", 0), "br": avg("br"), "ans": avg("ans"), "skin_t": avg("skin_t", 2),

@@ -8,8 +8,7 @@ from . import repository as repo
 from .aggregate import build_rows, collect, latest_profile
 from .journal import journal_by_day, load_journal
 from .parsers import parse_file
-from .render import (Writer, render_daily_csvs, render_day, render_index, render_monthly,
-                     render_status)
+from .render import Writer, render_daily_csvs, render_day, render_index, render_monthly, render_status
 from .util import d2s, s2d
 
 logger = logging.getLogger(__name__)

@@ -9,8 +9,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import timedelta
 
-from .util import (BIN_MIN, d2s, mean, median, pct, prev_day, rnd, rolling_min_mean,
-                   s2d, sd)
+from .util import BIN_MIN, d2s, mean, median, pct, prev_day, rnd, rolling_min_mean, s2d, sd
 
 FALLBACK_NIGHT = (60, 360)     # 01:00-06:00 when no sleep window is known (night HR mean, skin temp)
 FALLBACK_RHR = (-120, 720)     # 22:00 prev day - 12:00 for lowest 30-min HR when no sleep window
@@ -34,7 +33,7 @@ def _merge(a, b):
 def _merge_bins(a, b):
     if not a:
         return b
-    return [x if x is not None else y for x, y in zip(a, b)]
+    return [x if x is not None else y for x, y in zip(a, b, strict=True)]
 
 
 def collect(facts, sports=None):
@@ -179,7 +178,8 @@ def build_rows(days, journal_days=None, profile=None):
             r["sess"] = len(ss)
             r["train_min"] = sum(s.get("dur_min") or 0 for s in ss)
             loads = [s.get("cardio_load") if s.get("cardio_load") is not None else s.get("trimp") for s in ss]
-            r["load"] = rnd(sum(l for l in loads if l is not None), 0) if any(l is not None for l in loads) else None
+            known_loads = [load for load in loads if load is not None]
+            r["load"] = rnd(sum(known_loads), 0) if known_loads else None
             r["sports"] = "+".join(s["sport"] for s in ss)
             r["last_end"] = max(s["end"] for s in ss)
         if x.get("cardio"):
@@ -197,19 +197,23 @@ def build_rows(days, journal_days=None, profile=None):
         if r.get("skin_t") is not None and len(b["skin_t"]) >= MIN_BASE_N:
             r["skin_dev"] = rnd(r["skin_t"] - median(b["skin_t"]), 2)
             if r["skin_dev"] >= 0.5:
-                fl.append(f"T+{r['skin_dev']}"); sig += 1
+                fl.append(f"T+{r['skin_dev']}")
+                sig += 1
         if r.get("rhr") is not None and len(b["rhr"]) >= MIN_BASE_N:
             m, s = mean(b["rhr"]), sd(b["rhr"]) or 0
             if r["rhr"] - m >= max(5, 2 * s):
-                fl.append(f"RHR+{rnd(r['rhr'] - m, 0)}"); sig += 1
+                fl.append(f"RHR+{rnd(r['rhr'] - m, 0)}")
+                sig += 1
         if r.get("hrv") is not None and len(b["hrv"]) >= MIN_BASE_N:
             m, s = mean(b["hrv"]), sd(b["hrv"]) or 0
             if r["hrv"] <= m - max(1.5 * s, 0.15 * m):
-                fl.append(f"HRV{rnd(100 * (r['hrv'] - m) / m, 0)}%"); sig += 1
+                fl.append(f"HRV{rnd(100 * (r['hrv'] - m) / m, 0)}%")
+                sig += 1
         if r.get("br") is not None and len(b["br"]) >= MIN_BASE_N:
             m, s = mean(b["br"]), sd(b["br"]) or 0
             if r["br"] - m >= max(1.0, 2 * s):
-                fl.append(f"BR+{rnd(r['br'] - m, 1)}"); sig += 1
+                fl.append(f"BR+{rnd(r['br'] - m, 1)}")
+                sig += 1
         if sig >= 2:
             fl.append("MULTI")      # >=2 independent physiological deviations: infection / overreach / alcohol?
         if r.get("sleep_h") is not None and r["sleep_h"] < 6:
@@ -226,7 +230,7 @@ def build_rows(days, journal_days=None, profile=None):
                     continue
                 gap = (sl["on_min"] + 1440) - s["end_min"]
                 z = s.get("zones") or []
-                hard = (s.get("cardio_int") or "") in HARD_INT or sum((z[2:] if len(z) >= 3 else [])) >= 15
+                hard = (s.get("cardio_int") or "") in HARD_INT or sum(z[2:] if len(z) >= 3 else []) >= 15
                 if 0 <= gap < 120 and hard:
                     fl.append(f"LATE_HARD({s['sport']},{int(gap)}min)")
         # sleep timing shift
