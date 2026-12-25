@@ -133,7 +133,7 @@ Tabela `journal_entries` jest źródłem prawdy: wpisy można dodawać SQL-em al
 
 ## Konfiguracja
 
-Zmienne środowiskowe są w `.env.example`. `sports.json` mapuje numer sportu z eksportu na nazwę, a progi flag są w `healthctx/aggregate.py`.
+Zmienne środowiskowe są w `.env.example`. Dane (`.env`, `database/`) są szukane w katalogu repo. Po zwykłym `pip install .`, poza repo, w `HEALTHCTX_HOME` albo w bieżącym katalogu. `sports.json` mapuje numer sportu z eksportu na nazwę, a progi flag są w `healthctx/aggregate.py`.
 
 ## Zasady
 
