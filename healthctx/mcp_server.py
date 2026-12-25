@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 MAX_DAYS = 60
 MAX_SESSIONS = 100
+FLAG_COLUMNS = ["date", "flags", "sleep_h", "score", "hrv", "rhr", "br", "skin_dev", "ans", "sym"]
 JOURNAL_TYPES = {"supp", "med", "symptom", "mood", "energy", "stress", "alcohol", "caffeine",
                  "illness", "rpe", "weight", "note"}
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -102,6 +103,26 @@ class HealthTools:
             db.close()
         return _as_csv(SESSION_COLS, rows)
 
+    def get_flags(self, days=30):
+        days = max(1, min(int(days), 365))
+        db_columns = ", ".join(DAILY_DB_NAMES.get(c, c) for c in FLAG_COLUMNS)
+        db = self._connect()
+        try:
+            latest = db.fetch_value("SELECT max(day) FROM daily_metrics")
+            if latest is None:
+                return "no data yet"
+            # Counted back from the newest data, not from today: after a few days without the
+            # watch "last 30 days" should still mean the last 30 days we know something about.
+            latest = _parse_date(latest.isoformat() if isinstance(latest, date) else latest)
+            since = latest - timedelta(days=days - 1)
+            rows = db.execute(f"SELECT {db_columns} FROM daily_metrics WHERE flags <> '' AND day >= ? ORDER BY day",
+                              (since.isoformat(),)).fetchall()
+        finally:
+            db.close()
+        if not rows:
+            return f"no flags in the {days} days up to {latest}"
+        return _as_csv(FLAG_COLUMNS, rows)
+
     def add_journal_entry(self, day, time="", entry_type="note", item="", value="", unit="", note=""):
         _parse_date(day)
         if time and not TIME_RE.match(time):
@@ -151,6 +172,11 @@ def create_server(settings=None):
     def get_sessions(date_from: str, date_to: str) -> str:
         """Trainings as CSV: sport, duration, HR, minutes in zones Z1-Z5, cardio load."""
         return tools.get_sessions(date_from, date_to)
+
+    @server.tool()
+    def get_flags(days: int = 30) -> str:
+        """Days with auto flags (skin temp, RHR, HRV, breathing, short sleep, late hard session...) in the last N days."""
+        return tools.get_flags(days)
 
     @server.tool()
     def add_journal_entry(day: str, entry_type: str, item: str = "", value: str = "", unit: str = "",

@@ -64,6 +64,14 @@ class HealthToolsTest(unittest.TestCase):
         self.assertEqual(lines[0].split(",")[:4], ["date", "start", "end", "sport"])
         self.assertIn("tennis", lines[1])
 
+    def test_get_flags_returns_only_flagged_days(self):
+        lines = self.tools.get_flags(7).strip().splitlines()
+
+        self.assertEqual(lines[0].split(",")[:2], ["date", "flags"])
+        self.assertTrue(lines[-1].startswith("2026-10-16,"))
+        self.assertIn("MULTI", lines[-1])
+        self.assertTrue(all(row.split(",")[1] for row in lines[1:]))
+
     def test_journal_entry_lands_in_daily_metrics(self):
         result = self.tools.add_journal_entry("2026-10-15", "21:00", "alcohol", "wino", "2")
 
@@ -86,7 +94,7 @@ class ServerTest(unittest.TestCase):
 
         names = {tool.name for tool in asyncio.run(server.list_tools())}
 
-        self.assertEqual(names, {"get_status", "get_day", "get_days", "get_sessions", "add_journal_entry"})
+        self.assertEqual(names, {"get_status", "get_day", "get_days", "get_sessions", "get_flags", "add_journal_entry"})
 
 
 if __name__ == "__main__":

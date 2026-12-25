@@ -83,6 +83,7 @@ Ze scope `drive.file` aplikacja widzi tylko pliki, które sama utworzyła, więc
 | `get_day(day)` | plik dnia: noc, wieczór przed snem, treningi |
 | `get_days(date_from, date_to, columns)` | wiersze `daily_metrics` jako CSV, maks. 60 dni, wybrane kolumny |
 | `get_sessions(date_from, date_to)` | treningi jako CSV |
+| `get_flags(days)` | dni z flagami z ostatnich N dni (liczone od najnowszych danych) |
 | `add_journal_entry(...)` | zapis do dziennika i od razu przyrostowy build |
 
 `claude_desktop_config.json` (Windows):
