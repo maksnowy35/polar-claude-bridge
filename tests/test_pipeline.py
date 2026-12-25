@@ -78,6 +78,17 @@ class PipelineTestMixin:
 
         self.assertEqual(self.db.fetch_value("SELECT count(*) FROM daily_metrics WHERE sleep_h IS NOT NULL"), 35)
 
+    def test_malformed_file_does_not_stop_the_import(self):
+        broken = self.settings.raw_dir / "api" / "broken.json"
+        broken.write_text('{"summary": [], "samples": {}, "date": "2026-10-01"}', encoding="utf-8")
+
+        with self.assertLogs("healthctx.pipeline", level="WARNING") as logs:
+            import_raw_files(self.db, self.settings.raw_dir)
+
+        self.assertTrue(any("broken.json" in line for line in logs.output))
+        self.assertGreater(self.db.fetch_value("SELECT count(*) FROM facts"), 100)
+        self.assertIsNone(self.db.fetch_value("SELECT 1 FROM raw_files WHERE path = ?", ("api/broken.json",)))
+
 
 class SqlitePipelineTest(PipelineTestMixin, unittest.TestCase):
     def make_database_url(self):

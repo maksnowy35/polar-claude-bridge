@@ -43,8 +43,9 @@ def import_raw_files(db, raw_dir):
             continue
         try:
             facts = parse_file(path)
-        except (ValueError, KeyError, TypeError) as exc:
-            # Not registered, so the file is retried on the next run after a parser fix.
+        except Exception as exc:
+            # Broad on purpose: an export with an unexpected shape (AttributeError, IndexError...)
+            # must cost one file, not the whole import. Not registered, so it is retried after a fix.
             logger.warning("skipping %s: %s: %s", rel_path, type(exc).__name__, exc)
             continue
         facts_total += repo.save_file_facts(db, rel_path, sha1, path.stat().st_size, facts, run)
