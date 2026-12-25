@@ -51,7 +51,9 @@ def journal_by_day(rows):
             if v is not None:
                 rec[k] = rnd(v, 1)
         if t.get("alcohol"):
-            rec["alc"] = rnd(sum(_f(r.get("value")) or 1 for r in t["alcohol"]), 1)
+            # no value means "one drink", but an explicit 0 must stay 0
+            drinks = [_f(r.get("value")) for r in t["alcohol"]]
+            rec["alc"] = rnd(sum(1 if d is None else d for d in drinks), 1)
         if t.get("caffeine"):
             times = [r.get("time") for r in t["caffeine"] if r.get("time")]
             rec["caf_last"] = max(times) if times else "y"
