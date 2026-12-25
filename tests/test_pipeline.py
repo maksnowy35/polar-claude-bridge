@@ -69,6 +69,15 @@ class PipelineTestMixin:
         self.assertNotIn("days/day_2026-10-13.md", changed)
         self.assertEqual(self.db.fetch_value("SELECT alc FROM daily_metrics WHERE day = ?", ("2026-10-14",)), 2)
 
+    def test_raw_import_after_a_journal_only_build_is_picked_up(self):
+        import_journal_csv(self.db, self.settings.journal_csv)
+        build_context(self.db, self.settings)
+
+        import_raw_files(self.db, self.settings.raw_dir)
+        build_context(self.db, self.settings)
+
+        self.assertEqual(self.db.fetch_value("SELECT count(*) FROM daily_metrics WHERE sleep_h IS NOT NULL"), 35)
+
 
 class SqlitePipelineTest(PipelineTestMixin, unittest.TestCase):
     def make_database_url(self):

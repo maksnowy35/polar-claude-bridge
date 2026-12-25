@@ -106,12 +106,17 @@ def dirty_since(db):
 
 
 def was_ever_built(db):
-    return int(db.get_meta("built_run", 0)) > 0
+    # built_run > 0 covers databases built before the ever_built flag existed
+    return db.get_meta("ever_built") is not None or int(db.get_meta("built_run", 0)) > 0
 
 
 def mark_built(db):
-    db.set_meta("built_run", db.fetch_value("SELECT coalesce(max(import_run), 0) FROM facts") or 1)
+    # Remember the import run we built up to, not max(facts.import_run): after a build with
+    # only journal entries that max was 0, got bumped to 1, and the first real raw import
+    # (also run 1) then never showed up as dirty.
+    db.set_meta("built_run", db.get_meta("import_run", 0))
     db.set_meta("built_journal_id", db.fetch_value("SELECT coalesce(max(id), 0) FROM journal_entries"))
+    db.set_meta("ever_built", 1)
 
 
 # ----------------------------------------------------------------------------- derived tables
